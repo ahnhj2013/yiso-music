@@ -273,21 +273,35 @@ app.post('/api/ai/compose', async (req, res) => {
   try {
     const { prompt, lyrics, duration = 30, temperature = 1.0, vocalStyle = 'female', engine = 'yiso-neural' } = req.body;
 
-    // 1. Hugging Face Meta MusicGen 진짜 딥러닝 모델 호출 옵션
-        // 1. Hugging Face 공개 MusicGen Space (무료 딥러닝 모델) 호출
+    // 1. Hugging Face 공개 MusicGen Space (무료 딥러닝 모델 + 한국어 자동 번역)
     if (engine === 'hf-musicgen') {
       try {
+        let finalPrompt = (prompt || '').trim();
+
+        // 한국어가 포함되어 있으면 영어로 자동 번역
+        if (finalPrompt && /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(finalPrompt)) {
+          try {
+            const trRes = await fetch(
+              `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=en&dt=t&q=${encodeURIComponent(finalPrompt)}`
+            );
+            if (trRes.ok) {
+              const trData = await trRes.json();
+              const translated = trData?.[0]?.map(item => item[0]).join('');
+              if (translated) finalPrompt = translated;
+            }
+          } catch (trErr) {}
+        }
+
         const { Client } = await import('@gradio/client');
         const client = await Client.connect('facebook/MusicGen', {
           hf_token: process.env.HF_TOKEN || undefined
         });
 
         const result = await client.predict('/predict', [
-          prompt || 'melodic pop music with synth and drums',
+          finalPrompt || 'melodic pop music with synth and drums',
           null
         ]);
 
-        // 반환된 결과에서 오디오 파일 URL 추출
         const outputs = Array.isArray(result.data) ? result.data : [result.data];
         const audioItem = outputs.find(item =>
           (typeof item === 'string' && item.startsWith('http')) ||
