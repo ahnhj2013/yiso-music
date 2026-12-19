@@ -668,7 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
       barObj.melodySteps.forEach((step, idx) => {
         if (!step) return;
         const t = barStart + idx * (beatDur / 2);
-        if (t >= comp.duration) break;
+        if (t >= comp.duration) return;
         const dur = step.dur * beatDur;
 
         if (barObj.instrumental) {
