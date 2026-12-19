@@ -296,9 +296,22 @@ app.post('/api/ai/compose', async (req, res) => {
         }
 
         const { Client } = await import('@gradio/client');
-        const client = await Client.connect('facebook/MusicGen', {
-          hf_token: process.env.HF_TOKEN || undefined
-        });
+        const spaceCandidates = ['facebook/MusicGen', 'fffiloni/musicgen-theme-music'];
+        let client = null;
+        for (const spaceId of spaceCandidates) {
+          try {
+            client = await Client.connect(spaceId, {
+              hf_token: process.env.HF_TOKEN || undefined
+            });
+            console.log('[MusicGen] Connected to:', spaceId);
+            break;
+          } catch (e) {
+            console.warn(`[MusicGen] Space connect failed (${spaceId}):`, e.message);
+          }
+        }
+        if (!client) {
+          return res.status(502).json({ error: '사용 가능한 무료 MusicGen Space가 없습니다.' });
+        }
 
         const apiInfo = await client.view_api();
         const named = Object.keys(apiInfo?.named_endpoints || {});
