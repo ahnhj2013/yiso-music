@@ -4,6 +4,9 @@ const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
+process.on('unhandledRejection', (err) => console.error('Unhandled Rejection:', err));
+process.on('uncaughtException', (err) => console.error('Uncaught Exception:', err));
+
 app.use(express.json({ limit: '25mb' }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -297,7 +300,18 @@ app.post('/api/ai/compose', async (req, res) => {
           hf_token: process.env.HF_TOKEN || undefined
         });
 
-        const result = await client.predict('/predict', [
+                const { Client } = await import('@gradio/client');
+        const client = await Client.connect('facebook/MusicGen', {
+          hf_token: process.env.HF_TOKEN || undefined
+        });
+
+        // Space의 실제 엔드포인트 이름 자동 탐색
+        const apiInfo = await client.view_api();
+        const namedKeys = Object.keys(apiInfo?.named_endpoints || {});
+        const targetEndpoint = namedKeys.length > 0 ? namedKeys[0] : 0;
+        console.log('[MusicGen] Using endpoint:', targetEndpoint);
+
+        const result = await client.predict(targetEndpoint, [
           finalPrompt || 'melodic pop music with synth and drums',
           null
         ]);
