@@ -300,20 +300,31 @@ app.post('/api/ai/compose', async (req, res) => {
           hf_token: process.env.HF_TOKEN || undefined
         });
 
-                const { Client } = await import('@gradio/client');
-        const client = await Client.connect('facebook/MusicGen', {
-          hf_token: process.env.HF_TOKEN || undefined
-        });
-
-        // Space의 실제 엔드포인트 이름 자동 탐색
         const apiInfo = await client.view_api();
-        const namedKeys = Object.keys(apiInfo?.named_endpoints || {});
-        const targetEndpoint = namedKeys.length > 0 ? namedKeys[0] : 0;
+        const named = Object.keys(apiInfo?.named_endpoints || {});
+        const unnamed = Object.keys(apiInfo?.unnamed_endpoints || {});
+        const targetEndpoint = named[0] ?? (unnamed[0] !== undefined ? Number(unnamed[0]) : null);
+
+        if (targetEndpoint === null) {
+          return res.status(502).json({
+            error: '현재 무료 MusicGen Space가 외부 호출을 지원하지 않습니다. Yiso Neural Engine을 사용해 주세요.'
+          });
+        }
         console.log('[MusicGen] Using endpoint:', targetEndpoint);
 
-        const result = await client.predict(targetEndpoint, [
-          finalPrompt || 'melodic pop music with synth and drums',
-          null
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(
+            () => reject(new Error('무료 MusicGen 서버 대기 시간이 45초를 초과했습니다. 잠시 후 다시 시도해 주세요.')),
+            45000
+          )
+        );
+
+        const result = await Promise.race([
+          client.predict(targetEndpoint, [
+            finalPrompt || 'melodic pop music with synth and drums',
+            null
+          ]),
+          timeoutPromise
         ]);
 
         const outputs = Array.isArray(result.data) ? result.data : [result.data];
@@ -335,14 +346,19 @@ app.post('/api/ai/compose', async (req, res) => {
         const arrayBuf = await audioRes.arrayBuffer();
         const base64Audio = `data:${contentType};base64,${Buffer.from(arrayBuf).toString('base64')}`;
 
-        return res.json({ mode: 'audio', audioData: base64Audio, engine: 'hf-musicgen' });
+        return res.json({
+          mode: 'audio',
+          audioData: base64Audio,
+          engine: 'hf-musicgen',
+          translatedPrompt: finalPrompt
+        });
       } catch (spaceErr) {
         return res.status(502).json({
-          error: `무료 MusicGen 서버 혼잡 또는 오류: ${spaceErr.message.slice(0, 120)}`
+          error: `무료 MusicGen 서버 혼잡 또는 오류: ${(spaceErr?.message || '알 수 없는 오류').slice(0, 120)}`
         });
       }
     }
-
+    
     // 2. Yiso Neural 확률 생성 엔진
     const composition = generateNeuralComposition(prompt, lyrics, Number(duration), Number(temperature), vocalStyle);
     res.json({ mode: 'neural-score', composition, engine: 'yiso-neural' });
