@@ -274,25 +274,45 @@ app.post('/api/ai/compose', async (req, res) => {
     const { prompt, lyrics, duration = 30, temperature = 1.0, vocalStyle = 'female', engine = 'yiso-neural' } = req.body;
 
     // 1. Hugging Face Meta MusicGen 진짜 딥러닝 모델 호출 옵션
+        // 1. Hugging Face 공개 MusicGen Space (무료 딥러닝 모델) 호출
     if (engine === 'hf-musicgen') {
-      if (!process.env.HF_TOKEN) {
-        return res.status(400).json({ error: 'Render 환경변수에 HF_TOKEN이 설정되지 않았습니다. Yiso Neural Engine을 사용하거나 HF_TOKEN을 추가해 주세요.' });
+      try {
+        const { Client } = await import('@gradio/client');
+        const client = await Client.connect('facebook/MusicGen', {
+          hf_token: process.env.HF_TOKEN || undefined
+        });
+
+        const result = await client.predict('/predict', [
+          prompt || 'melodic pop music with synth and drums',
+          null
+        ]);
+
+        // 반환된 결과에서 오디오 파일 URL 추출
+        const outputs = Array.isArray(result.data) ? result.data : [result.data];
+        const audioItem = outputs.find(item =>
+          (typeof item === 'string' && item.startsWith('http')) ||
+          (item && typeof item === 'object' && item.url)
+        );
+        const audioUrl = typeof audioItem === 'string' ? audioItem : audioItem?.url;
+
+        if (!audioUrl) {
+          return res.status(502).json({ error: 'MusicGen Space에서 오디오 URL을 받지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+        }
+
+        const audioRes = await fetch(audioUrl);
+        if (!audioRes.ok) {
+          return res.status(502).json({ error: '생성된 오디오 파일을 다운로드하지 못했습니다.' });
+        }
+        const contentType = audioRes.headers.get('content-type') || 'audio/wav';
+        const arrayBuf = await audioRes.arrayBuffer();
+        const base64Audio = `data:${contentType};base64,${Buffer.from(arrayBuf).toString('base64')}`;
+
+        return res.json({ mode: 'audio', audioData: base64Audio, engine: 'hf-musicgen' });
+      } catch (spaceErr) {
+        return res.status(502).json({
+          error: `무료 MusicGen 서버 혼잡 또는 오류: ${spaceErr.message.slice(0, 120)}`
+        });
       }
-      const hfRes = await fetch('https://router.huggingface.co/hf-inference/models/facebook/musicgen-small', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.HF_TOKEN}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ inputs: prompt || 'melodic pop music with synth and drums' })
-      });
-      if (!hfRes.ok) {
-        const text = await hfRes.text();
-        return res.status(502).json({ error: `MusicGen 모델 응답 지연 또는 오류: ${text.slice(0, 120)}` });
-      }
-      const arrayBuf = await hfRes.arrayBuffer();
-      const base64Audio = `data:audio/flac;base64,${Buffer.from(arrayBuf).toString('base64')}`;
-      return res.json({ mode: 'audio', audioData: base64Audio, engine: 'hf-musicgen' });
     }
 
     // 2. Yiso Neural 확률 생성 엔진
