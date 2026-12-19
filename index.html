@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yiso — AI Music Studio</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f8fa;
+      --border: #e6e8ec;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #18181b;
+      --accent-soft: #4f46e5;
+      --danger: #e11d48;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.5px; }
+    .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent-soft); }
+
+    nav { display: flex; gap: 6px; background: var(--surface); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+    .tab-btn {
+      border: none; background: transparent; padding: 8px 14px; border-radius: 9px;
+      font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; transition: 0.15s;
+    }
+    .tab-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .user-area { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .btn {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { background: var(--surface); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #27272a; }
+    .btn-indigo { background: var(--accent-soft); color: #fff; border-color: var(--accent-soft); }
+    .btn-indigo:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    main { max-width: 860px; margin: 28px auto; padding: 0 18px 80px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } header { flex-wrap: wrap; gap: 10px; } }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); font-size: 14px; color: var(--text); outline: none; transition: 0.15s;
+    }
+    input:focus, textarea:focus, select:focus { background: #fff; border-color: var(--accent-soft); }
+    textarea { resize: vertical; min-height: 110px; line-height: 1.5; }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip {
+      font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent-soft); color: var(--accent-soft); }
+
+    .range-wrap { display: flex; align-items: center; gap: 10px; }
+    .range-wrap input[type="range"] { flex: 1; accent-color: var(--accent-soft); }
+
+    .player-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-top: 16px;
+    }
+    audio { width: 100%; margin: 10px 0; height: 38px; }
+    .meta-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; background: #eef2ff; color: var(--accent-soft); font-weight: 600; }
+
+    .song-item {
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+      margin-bottom: 14px; background: #fff;
+    }
+    .song-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .song-title { font-size: 16px; font-weight: 700; }
+    .song-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .song-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .icon-btn {
+      display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border);
+      background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .icon-btn.liked { border-color: #fecdd3; background: #fff1f2; color: var(--danger); }
+
+    .comments-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: none; }
+    .comments-box.open { display: block; }
+    .comment-row { font-size: 13px; padding: 6px 0; border-bottom: 1px solid #f3f4f6; }
+    .comment-row b { margin-right: 6px; }
+    .comment-form { display: flex; gap: 8px; margin-top: 8px; }
+
+    /* Auth Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17,24,39,0.4); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 400px; background: #fff; border-radius: 18px;
+      padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+    }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 42px; }
+    .eye-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      border: none; background: transparent; cursor: pointer; color: var(--muted);
+      display: flex; align-items: center; justify-content: center; padding: 4px;
+    }
+    .eye-btn:hover { color: var(--text); }
+    .field { margin-bottom: 12px; }
+    .error-msg { color: var(--danger); font-size: 12px; margin-top: 6px; min-height: 16px; }
+    .status-text { font-size: 13px; color: var(--accent-soft); font-weight: 600; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="logo-dot"></span> Yiso</div>
+  <nav>
+    <button class="tab-btn active" onclick="switchTab('studio')">스튜디오</button>
+    <button class="tab-btn" onclick="switchTab('online')">Online</button>
+    <button class="tab-btn" onclick="switchTab('profile')">프로필</button>
+  </nav>
+  <div class="user-area" id="userArea"></div>
+</header>
+
+<main>
+  <!-- 1. 스튜디오 탭 -->
+  <section id="tab-studio" class="panel active">
+    <div class="card">
+      <div class="card-title">
+        <span>새 노래 만들기</span>
+        <span style="font-size:12px;color:var(--muted);font-weight:500;">30~60초 AI 작곡 + 보컬 합성</span>
+      </div>
+
+      <div class="grid-2 field">
+        <div>
+          <label>곡 제목</label>
+          <input type="text" id="songTitle" placeholder="예: 새벽의 시티팝" />
+        </div>
+        <div>
+          <label>AI 엔진</label>
+          <select id="engineSelect">
+            <option value="yiso-neural">Yiso Neural Engine (확률 신경망 + AI 보컬)</option>
+            <option value="hf-musicgen">Meta MusicGen (Hugging Face 딥러닝)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>곡 설명 (장르, 분위기, 악기 등)</label>
+        <input type="text" id="songPrompt" placeholder="예: 몽환적인 신스팝, 빠른 템포, 감성적인 피아노와 드럼" />
+      </div>
+
+      <div class="grid-2 field">
+        <div>
+          <label>곡 길이</label>
+          <select id="durationSelect">
+            <option value="30">30초</option>
+            <option value="45">45초</option>
+            <option value="60">60초</option>
+          </select>
+        </div>
+        <div>
+          <label>목소리 (보컬 스타일)</label>
+          <select id="vocalSelect">
+            <option value="female">여성 AI 보컬 (포먼트 싱잉)</option>
+            <option value="male">남성 AI 보컬 (포먼트 싱잉)</option>
+            <option value="synth">신스 보컬 (몽환 하모니)</option>
+            <option value="instrumental">악기만 (Instrumental)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2 field">
+        <div>
+          <label>AI 창의성 (Temperature): <b id="tempVal">1.0</b></label>
+          <div class="range-wrap">
+            <span style="font-size:11px;color:var(--muted);">안정</span>
+            <input type="range" id="tempRange" min="0.4" max="1.6" step="0.1" value="1.0"
+              oninput="document.getElementById('tempVal').textContent=this.value" />
+            <span style="font-size:11px;color:var(--muted);">실험</span>
+          </div>
+        </div>
+        <div>
+          <label>참고 오디오 파일 업로드 (선택)</label>
+          <input type="file" id="refFile" accept="audio/*" style="padding:8px;font-size:12px;" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>가사 및 곡 파트 태그 ([Intro], [Chorus], [Instrumental] 등)</label>
+        <div class="tag-row">
+          <button type="button" class="chip" onclick="insertTag('[Intro]')">+ [Intro]</button>
+          <button type="button" class="chip" onclick="insertTag('[Verse]')">+ [Verse]</button>
+          <button type="button" class="chip" onclick="insertTag('[Chorus]')">+ [Chorus]</button>
+          <button type="button" class="chip" onclick="insertTag('[Bridge]')">+ [Bridge]</button>
+          <button type="button" class="chip" onclick="insertTag('[Outro]')">+ [Outro]</button>
+          <button type="button" class="chip" onclick="insertTag('[Instrumental]')">+ [Instrumental]</button>
+        </div>
+        <textarea id="songLyrics" placeholder="[Intro]
+[Verse]
+별빛 아래 걸어가는 밤
+[Chorus]
+우리의 멜로디가 울려 퍼져"></textarea>
+      </div>
+
+      <button class="btn btn-indigo" id="generateBtn" style="width:100%;padding:13px;font-size:15px;" onclick="generateSong()">
+        AI 작곡 시작하기
+      </button>
+      <div class="status-text" id="genStatus"></div>
+
+      <div class="player-box" id="resultBox" style="display:none;">
+        <div class="meta-badges" id="resultMeta"></div>
+        <audio id="resultAudio" controls></audio>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn" onclick="downloadGenerated()">WAV 다운로드</button>
+          <button class="btn btn-primary" id="publishBtn" onclick="publishSong()">Online에 게시하기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Online 피드 탭 -->
+  <section id="tab-online" class="panel">
+    <div class="card-title">
+      <span>전 세계 Online 피드</span>
+      <button class="btn" onclick="loadOnlineSongs()">새로고침</button>
+    </div>
+    <div id="onlineList"></div>
+  </section>
+
+  <!-- 3. 프로필 탭 -->
+  <section id="tab-profile" class="panel">
+    <div class="card" id="profileHeader"></div>
+    <div class="card-title">내가 만든 노래</div>
+    <div id="mySongsList"></div>
+  </section>
+</main>
+
+<!-- 로그인 / 회원가입 모달 -->
+<div class="modal-backdrop" id="authModal">
+  <div class="modal">
+    <div class="card-title">
+      <span id="authTitle">로그인</span>
+      <button class="btn" style="padding:4px 9px;" onclick="closeAuthModal()">✕</button>
+    </div>
+
+    <div class="field">
+      <label>아이디 (4자리 이상)</label>
+      <input type="text" id="authUsername" placeholder="아이디 입력" />
+    </div>
+
+    <div class="field" id="nicknameField" style="display:none;">
+      <label>닉네임 (4자리 이상)</label>
+      <input type="text" id="authNickname" placeholder="닉네임 입력" />
+    </div>
+
+    <div class="field">
+      <label>비밀번호 (7자리 이상, 영문+숫자 조합)</label>
+      <div class="pw-wrap">
+        <input type="password" id="authPassword" placeholder="비밀번호 입력" />
+        <button type="button" class="eye-btn" onclick="toggleEye('authPassword', this)" aria-label="비밀번호 표시"></button>
+      </div>
+    </div>
+
+    <div class="field" id="pwConfirmField" style="display:none;">
+      <label>비밀번호 확인</label>
+      <div class="pw-wrap">
+        <input type="password" id="authPasswordConfirm" placeholder="비밀번호 다시 입력" />
+        <button type="button" class="eye-btn" onclick="toggleEye('authPasswordConfirm', this)" aria-label="비밀번호 확인 표시"></button>
+      </div>
+    </div>
+
+    <div class="error-msg" id="authError"></div>
+
+    <button class="btn btn-primary" style="width:100%;margin-top:8px;padding:11px;" id="authSubmitBtn" onclick="submitAuth()">로그인</button>
+    <button class="btn" style="width:100%;margin-top:8px;" id="authSwitchBtn" onclick="toggleAuthMode()">계정이 없나요? 회원가입</button>
+  </div>
+</div>
+
+<script>
+  const EYE_OPEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  const EYE_OFF = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+  let currentUser = JSON.parse(localStorage.getItem('yiso_user') || 'null');
+  let isSignupMode = false;
+  let lastGenerated = null; // { title, prompt, lyrics, duration, vocalStyle, engine, audioData, blobUrl }
+
+  // 초기화: 눈 아이콘 세팅
+  document.querySelectorAll('.eye-btn').forEach(btn => btn.innerHTML = EYE_OPEN);
+  renderUserArea();
+
+  function toggleEye(inputId, btn) {
+    const el = document.getElementById(inputId);
+    const isHidden = el.type === 'password';
+    el.type = isHidden ? 'text' : 'password';
+    btn.innerHTML = isHidden ? EYE_OFF : EYE_OPEN;
+  }
+
+  function renderUserArea() {
+    const area = document.getElementById('userArea');
+    if (currentUser) {
+      area.innerHTML = `
+        <span style="font-weight:600;">${escapeHtml(currentUser.nickname)}</span>
+        <button class="btn" onclick="logout()">로그아웃</button>
+      `;
+    } else {
+      area.innerHTML = `
+        <button class="btn" onclick="openAuthModal(false)">로그인</button>
+        <button class="btn btn-primary" onclick="openAuthModal(true)">회원가입</button>
+      `;
+    }
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    const idx = tab === 'studio' ? 0 : tab === 'online' ? 1 : 2;
+    document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+    if (tab === 'online') loadOnlineSongs();
+    if (tab === 'profile') loadProfile();
+  }
+
+  function openAuthModal(signup) {
+    isSignupMode = signup;
+    updateAuthUI();
+    document.getElementById('authError').textContent = '';
+    document.getElementById('authModal').classList.add('open');
+  }
+  function closeAuthModal() { document.getElementById('authModal').classList.remove('open'); }
+  function toggleAuthMode() { isSignupMode = !isSignupMode; updateAuthUI(); }
+
+  function updateAuthUI() {
+    document.getElementById('authTitle').textContent = isSignupMode ? '회원가입' : '로그인';
+    document.getElementById('nicknameField').style.display = isSignupMode ? 'block' : 'none';
+    document.getElementById('pwConfirmField').style.display = isSignupMode ? 'block' : 'none';
+    document.getElementById('authSubmitBtn').textContent = isSignupMode ? '계정 만들기' : '로그인';
+    document.getElementById('authSwitchBtn').textContent = isSignupMode ? '이미 계정이 있나요? 로그인' : '계정이 없나요? 회원가입';
+    document.getElementById('authError').textContent = '';
+  }
+
+  async function submitAuth() {
+    const username = document.getElementById('authUsername').value.trim();
+    const nickname = document.getElementById('authNickname').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const passwordConfirm = document.getElementById('authPasswordConfirm').value;
+    const errEl = document.getElementById('authError');
+    errEl.textContent = '';
+
+    if (username.length < 4) return errEl.textContent = '아이디는 4자리 이상이어야 합니다.';
+    if (isSignupMode) {
+      if (nickname.length < 4) return errEl.textContent = '닉네임은 4자리 이상이어야 합니다.';
+      if (!/^(?=.*[A-Za-z])(?=.*\d).{7,}$/.test(password)) {
+        return errEl.textContent = '비밀번호는 영문+숫자 조합 7자리 이상이어야 합니다.';
+      }
+      if (password !== passwordConfirm) return errEl.textContent = '비밀번호 확인이 일치하지 않습니다.';
+    }
+
+    const endpoint = isSignupMode ? '/api/auth/signup' : '/api/auth/login';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, nickname, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return errEl.textContent = data.error || '오류가 발생했습니다.';
+
+    currentUser = data.user;
+    localStorage.setItem('yiso_user', JSON.stringify(currentUser));
+    renderUserArea();
+    closeAuthModal();
+  }
+
+  function logout() {
+    currentUser = null;
+    localStorage.removeItem('yiso_user');
+    renderUserArea();
+    loadProfile();
+  }
+
+  function insertTag(tag) {
+    const ta = document.getElementById('songLyrics');
+    ta.value = (ta.value ? ta.value.trimEnd() + '\n' : '') + tag + '\n';
+    ta.focus();
+  }
+
+  // ===== 한글/영문 글자에서 모음 포먼트(F1, F2, F3) 추출 =====
+  const VOWEL_FORMANTS = {
+    a: [730, 1090, 2440],
+    e: [530, 1840, 2480],
+    i: [270, 2290, 3010],
+    o: [570, 840, 2410],
+    u: [300, 870, 2240]
+  };
+
+  function getVowelFormants(char) {
+    if (!char) return VOWEL_FORMANTS.a;
+    const code = char.charCodeAt(0);
+    // 한글 음절 중성 추출
+    if (code >= 0xAC00 && code <= 0xD7A3) {
+      const jung = Math.floor((code - 0xAC00) / 28) % 21;
+      if ([0, 2].includes(jung)) return VOWEL_FORMANTS.a;         // ㅏ, ㅑ
+      if ([1, 3, 5, 7, 10, 15].includes(jung)) return VOWEL_FORMANTS.e; // ㅐ, ㅒ, ㅔ, ㅖ, ㅙ, ㅞ
+      if ([20, 19, 16, 11].includes(jung)) return VOWEL_FORMANTS.i;     // ㅣ, ㅢ, ㅟ, ㅚ
+      if ([8, 12, 4, 6].includes(jung)) return VOWEL_FORMANTS.o;        // ㅗ, ㅛ, ㅓ, ㅕ
+      return VOWEL_FORMANTS.u;                                          // ㅜ, ㅠ, ㅡ 등
+    }
+    const lower = char.toLowerCase();
+    if ('aeiour'.includes(lower)) return VOWEL_FORMANTS[lower] || VOWEL_FORMANTS.a;
+    return VOWEL_FORMANTS.a;
+  }
+
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  // ===== Neural 악보를 멀티트랙 + 포먼트 AI 보컬 WAV로 렌더링 =====
+  async function renderNeuralToWav(comp, refAudioBuffer) {
+    const sampleRate = 22050; // 파일 크기 최적화 (30초 약 1.3MB)
+    const length = sampleRate * comp.duration;
+    const ctx = new OfflineAudioContext(1, length, sampleRate);
+
+    // 마스터 리버브 (임펄스 응답 생성)
+    const convolver = ctx.createConvolver();
+    const revLen = sampleRate * 1.4;
+    const revBuf = ctx.createBuffer(1, revLen, sampleRate);
+    const revData = revBuf.getChannelData(0);
+    for (let i = 0; i < revLen; i++) {
+      revData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / revLen, 2.5);
+    }
+    convolver.buffer = revBuf;
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.value = 0.85;
+    masterGain.connect(ctx.destination);
+
+    const reverbSend = ctx.createGain();
+    reverbSend.gain.value = 0.25;
+    convolver.connect(reverbSend);
+    reverbSend.connect(masterGain);
+
+    // 참고 오디오 파일이 있으면 배경 텍스처로 은은하게 믹스
+    if (refAudioBuffer) {
+      const refSrc = ctx.createBufferSource();
+      refSrc.buffer = refAudioBuffer;
+      refSrc.loop = true;
+      const refFilter = ctx.createBiquadFilter();
+      refFilter.type = 'lowpass';
+      refFilter.frequency.value = 900;
+      const refGain = ctx.createGain();
+      refGain.gain.value = 0.16;
+      refSrc.connect(refFilter);
+      refFilter.connect(refGain);
+      refGain.connect(masterGain);
+      refSrc.start(0);
+    }
+
+    const beatDur = 60 / comp.bpm;
+    const barDur = beatDur * 4;
+    const step16Dur = beatDur / 4;
+
+    // 노이즈 버퍼 (스네어/하이햇)
+    const noiseBuf = ctx.createBuffer(1, sampleRate * 0.3, sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+    for (const barObj of comp.timeline) {
+      const barStart = barObj.bar * barDur;
+      if (barStart >= comp.duration) break;
+      const energy = barObj.energy;
+
+      // 1. 코드 패드/피아노
+      barObj.chordMidis.forEach(midi => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const flt = ctx.createBiquadFilter();
+        osc.type = comp.mood === 'dreamy' ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(midiToFreq(midi), barStart);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(1200 + energy * 1200, barStart);
+        g.gain.setValueAtTime(0.001, barStart);
+        g.gain.linearRampToValueAtTime(0.09 * energy, barStart + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, barStart + barDur * 0.96);
+        osc.connect(flt); flt.connect(g); g.connect(masterGain); g.connect(convolver);
+        osc.start(barStart); osc.stop(barStart + barDur);
+      });
+
+      // 2. 베이스
+      for (let b = 0; b < 4; b++) {
+        const t = barStart + b * beatDur;
+        if (t >= comp.duration) break;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(midiToFreq(barObj.bassMidi), t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.22 * energy, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + beatDur * 0.9);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(t); osc.stop(t + beatDur);
+      }
+
+      // 3. 드럼 (16스텝)
+      for (let s = 0; s < 16; s++) {
+        const t = barStart + s * step16Dur;
+        if (t >= comp.duration) break;
+        if (comp.drums.kick[s]) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.frequency.setValueAtTime(135, t);
+          osc.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+          g.gain.setValueAtTime(0.38 * energy, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(t); osc.stop(t + 0.17);
+        }
+        if (comp.drums.snare[s] && energy > 0.5) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'highpass'; flt.frequency.value = 1100;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.18 * energy, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+          src.connect(flt); flt.connect(g); g.connect(masterGain); g.connect(convolver);
+          src.start(t); src.stop(t + 0.14);
+        }
+        if (comp.drums.hat[s]) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'highpass'; flt.frequency.value = 6000;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.06 * energy, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+          src.connect(flt); flt.connect(g); g.connect(masterGain);
+          src.start(t); src.stop(t + 0.05);
+        }
+      }
+
+      // 4. AI 포먼트 보컬 신스 (가사가 있을 때) 또는 리드 악기 (Instrumental)
+      barObj.melodySteps.forEach((step, idx) => {
+        if (!step) return;
+        const t = barStart + idx * (beatDur / 2);
+        if (t >= comp.duration) break;
+        const dur = step.dur * beatDur;
+
+        if (barObj.instrumental) {
+          // Instrumental: 맑은 리드 신스
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(midiToFreq(step.midi), t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.16, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(g); g.connect(masterGain); g.connect(convolver);
+          osc.start(t); osc.stop(t + dur + 0.02);
+        } else {
+          // 포먼트 AI 보컬 합성 (성대 파형 + 비브라토 + 3중 모음 포먼트 필터)
+          const pitchShift = comp.vocalStyle === 'male' ? -12 : comp.vocalStyle === 'female' ? 0 : 0;
+          const formantScale = comp.vocalStyle === 'male' ? 0.84 : comp.vocalStyle === 'female' ? 1.12 : 1.0;
+          const freq = midiToFreq(step.midi + pitchShift);
+
+          const osc = ctx.createOscillator();
+          osc.type = comp.vocalStyle === 'synth' ? 'square' : 'sawtooth';
+          osc.frequency.setValueAtTime(freq * 0.985, t);
+          osc.frequency.exponentialRampToValueAtTime(freq, t + 0.04); // 자연스러운 음정 진입
+
+          // 비브라토 LFO
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 5.4;
+          lfoGain.gain.value = freq * 0.014;
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+
+          const voiceGain = ctx.createGain();
+          voiceGain.gain.setValueAtTime(0.001, t);
+          voiceGain.gain.linearRampToValueAtTime(0.28, t + 0.045);
+          voiceGain.gain.setValueAtTime(0.24, t + dur * 0.7);
+          voiceGain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.08);
+
+          const formants = getVowelFormants(step.lyricChar);
+          formants.forEach((fFreq, fIdx) => {
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(fFreq * formantScale, t);
+            bp.Q.value = fIdx === 0 ? 5 : fIdx === 1 ? 8 : 10;
+            osc.connect(bp);
+            bp.connect(voiceGain);
+          });
+
+          voiceGain.connect(masterGain);
+          voiceGain.connect(convolver);
+          osc.start(t); lfo.start(t);
+          osc.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1);
+        }
+      });
+    }
+
+    const rendered = await ctx.startRendering();
+    return audioBufferToWavBlob(rendered);
+  }
+
+  function audioBufferToWavBlob(buffer) {
+    const numCh = 1;
+    const sampleRate = buffer.sampleRate;
+    const data = buffer.getChannelData(0);
+    const byteLength = 44 + data.length * 2;
+    const ab = new ArrayBuffer(byteLength);
+    const view = new DataView(ab);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, byteLength - 8, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, data.length * 2, true);
+
+    let offset = 44;
+    for (let i = 0; i < data.length; i++) {
+      const s = Math.max(-1, Math.min(1, data[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function generateSong() {
+    const title = document.getElementById('songTitle').value.trim() || 'Untitled Track';
+    const prompt = document.getElementById('songPrompt').value.trim();
+    const lyrics = document.getElementById('songLyrics').value.trim();
+    const duration = Number(document.getElementById('durationSelect').value);
+    const vocalStyle = document.getElementById('vocalSelect').value;
+    const temperature = Number(document.getElementById('tempRange').value);
+    const engine = document.getElementById('engineSelect').value;
+    const statusEl = document.getElementById('genStatus');
+    const btn = document.getElementById('generateBtn');
+
+    btn.disabled = true;
+    statusEl.textContent = engine === 'hf-musicgen'
+      ? 'Meta MusicGen 딥러닝 모델이 오디오를 생성 중입니다 (최대 30초 소요)...'
+      : 'AI가 확률 분포에서 새로운 코드·멜로디·보컬을 샘플링하는 중...';
+
+    try {
+      const res = await fetch('/api/ai/compose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, lyrics, duration, temperature, vocalStyle, engine })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '생성 실패');
+
+      let audioData, blobUrl, metaHtml = '';
+
+      if (data.mode === 'audio') {
+        audioData = data.audioData;
+        blobUrl = data.audioData;
+        metaHtml = `<span class="badge">Meta MusicGen AI</span><span class="badge">${duration}초</span>`;
+      } else {
+        // 참고 오디오 파일 디코딩
+        let refBuf = null;
+        const fileInput = document.getElementById('refFile');
+        if (fileInput.files[0]) {
+          const tempCtx = new (window.AudioContext || window.webkitAudioContext)();
+          refBuf = await tempCtx.decodeAudioData(await fileInput.files[0].arrayBuffer());
+          tempCtx.close();
+        }
+        statusEl.textContent = '포먼트 AI 보컬 및 멀티트랙 사운드 렌더링 중...';
+        const wavBlob = await renderNeuralToWav(data.composition, refBuf);
+        blobUrl = URL.createObjectURL(wavBlob);
+        audioData = await blobToDataURL(wavBlob);
+        metaHtml = `
+          <span class="badge">Seed #${data.composition.seed}</span>
+          <span class="badge">${data.composition.bpm} BPM</span>
+          <span class="badge">${data.composition.scaleName}</span>
+          <span class="badge">${vocalStyle}</span>
+        `;
+      }
+
+      lastGenerated = { title, prompt, lyrics, duration, vocalStyle, engine, audioData, blobUrl };
+      document.getElementById('resultMeta').innerHTML = metaHtml;
+      document.getElementById('resultAudio').src = blobUrl;
+      document.getElementById('resultBox').style.display = 'block';
+      statusEl.textContent = '완성! 다시 누르면 같은 설정으로도 완전히 새로운 곡이 생성됩니다.';
+    } catch (err) {
+      statusEl.textContent = '오류: ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function downloadGenerated() {
+    if (!lastGenerated) return;
+    const a = document.createElement('a');
+    a.href = lastGenerated.blobUrl;
+    a.download = `${lastGenerated.title}.wav`;
+    a.click();
+  }
+
+  async function publishSong() {
+    if (!currentUser) return openAuthModal(false);
+    if (!lastGenerated) return;
+    const btn = document.getElementById('publishBtn');
+    btn.disabled = true;
+    btn.textContent = '게시 중...';
+    try {
+      const res = await fetch('/api/songs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          authorNickname: currentUser.nickname,
+          ...lastGenerated
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      alert('Online 피드에 게시되었습니다!');
+      switchTab('online');
+    } catch (err) {
+      alert('게시 실패: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Online에 게시하기';
+    }
+  }
+
+  async function loadOnlineSongs() {
+    const list = document.getElementById('onlineList');
+    list.innerHTML = '<p style="color:var(--muted);font-size:14px;">불러오는 중...</p>';
+    const q = currentUser ? `?userId=${currentUser.id}` : '';
+    const res = await fetch('/api/songs' + q);
+    const data = await res.json();
+    if (!data.songs || data.songs.length === 0) {
+      list.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">아직 게시된 노래가 없습니다. 첫 곡을 올려보세요!</div>';
+      return;
+    }
+    list.innerHTML = data.songs.map(song => `
+      <div class="song-item">
+        <div class="song-head">
+          <div>
+            <div class="song-title">${escapeHtml(song.title)}</div>
+            <div class="song-sub">by ${escapeHtml(song.author_nickname)} · ${song.duration}초 · ${escapeHtml(song.vocal_style)}</div>
+          </div>
+          <span class="badge">${escapeHtml(song.engine)}</span>
+        </div>
+        ${song.prompt ? `<p style="font-size:13px;color:var(--muted);margin-bottom:6px;">${escapeHtml(song.prompt)}</p>` : ''}
+        <audio controls src="${song.audio_data}"></audio>
+        <div class="song-actions">
+          <button class="icon-btn ${song.likedByMe ? 'liked' : ''}" onclick="toggleLike('${song.id}', this)">
+            ♥ <span>${song.likeCount}</span>
+          </button>
+          <button class="icon-btn" onclick="toggleComments('${song.id}')">
+            💬 댓글 <span id="cc-${song.id}">${song.commentCount}</span>
+          </button>
+          <a class="icon-btn" href="${song.audio_data}" download="${escapeHtml(song.title)}.wav" style="text-decoration:none;color:inherit;">⬇ 다운로드</a>
+        </div>
+        <div class="comments-box" id="cbox-${song.id}">
+          <div id="clist-${song.id}"></div>
+          <div class="comment-form">
+            <input type="text" id="cinput-${song.id}" placeholder="댓글을 남겨보세요..." />
+            <button class="btn btn-primary" onclick="postComment('${song.id}')">등록</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function toggleLike(songId, btn) {
+    if (!currentUser) return openAuthModal(false);
+    const res = await fetch(`/api/songs/${songId}/like`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUser.id })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error);
+    const span = btn.querySelector('span');
+    let count = Number(span.textContent);
+    if (data.liked) { btn.classList.add('liked'); span.textContent = count + 1; }
+    else { btn.classList.remove('liked'); span.textContent = Math.max(0, count - 1); }
+  }
+
+  async function toggleComments(songId) {
+    const box = document.getElementById(`cbox-${songId}`);
+    box.classList.toggle('open');
+    if (box.classList.contains('open')) await fetchComments(songId);
+  }
+
+  async function fetchComments(songId) {
+    const res = await fetch(`/api/songs/${songId}/comments`);
+    const data = await res.json();
+    const list = document.getElementById(`clist-${songId}`);
+    list.innerHTML = (data.comments || []).length === 0
+      ? '<p style="font-size:12px;color:var(--muted);">첫 댓글을 남겨보세요.</p>'
+      : data.comments.map(c => `<div class="comment-row"><b>${escapeHtml(c.author_nickname)}</b>${escapeHtml(c.content)}</div>`).join('');
+  }
+
+  async function postComment(songId) {
+    if (!currentUser) return openAuthModal(false);
+    const input = document.getElementById(`cinput-${songId}`);
+    const content = input.value.trim();
+    if (!content) return;
+    const res = await fetch(`/api/songs/${songId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUser.id, authorNickname: currentUser.nickname, content })
+    });
+    if (res.ok) {
+      input.value = '';
+      await fetchComments(songId);
+      const cc = document.getElementById(`cc-${songId}`);
+      cc.textContent = Number(cc.textContent) + 1;
+    }
+  }
+
+  async function loadProfile() {
+    const head = document.getElementById('profileHeader');
+    const list = document.getElementById('mySongsList');
+    if (!currentUser) {
+      head.innerHTML = `<p style="color:var(--muted);margin-bottom:10px;">로그인하면 내가 만든 노래를 관리할 수 있습니다.</p><button class="btn btn-primary" onclick="openAuthModal(false)">로그인하기</button>`;
+      list.innerHTML = '';
+      return;
+    }
+    head.innerHTML = `
+      <div style="font-size:18px;font-weight:800;">${escapeHtml(currentUser.nickname)}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;">@${escapeHtml(currentUser.username)}</div>
+    `;
+    const res = await fetch(`/api/songs/my?userId=${currentUser.id}`);
+    const data = await res.json();
+    if (!data.songs || data.songs.length === 0) {
+      list.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">아직 게시한 노래가 없습니다.</div>';
+      return;
+    }
+    list.innerHTML = data.songs.map(song => `
+      <div class="song-item">
+        <div class="song-head">
+          <div>
+            <div class="song-title">${escapeHtml(song.title)}</div>
+            <div class="song-sub">${song.duration}초 · ${escapeHtml(song.vocal_style)}</div>
+          </div>
+          <button class="btn" style="color:var(--danger);" onclick="deleteMySong('${song.id}')">삭제</button>
+        </div>
+        <audio controls src="${song.audio_data}"></audio>
+      </div>
+    `).join('');
+  }
+
+  async function deleteMySong(songId) {
+    if (!confirm('이 노래를 삭제할까요?')) return;
+    await fetch(`/api/songs/${songId}?userId=${currentUser.id}`, { method: 'DELETE' });
+    loadProfile();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&','<':'<','>':'>','"':'"',"'":''' }[m]));
+  }
+</script>
+</body>
+</html>
